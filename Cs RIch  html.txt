@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CS Демо Кейсы</title>
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+            background-color: #1a1a24;
+            color: #fff;
+            font-family: 'Segoe UI', Roboto, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+        }
+        header {
+            display: flex;
+            justify-content: space-between;
+            width: 100%;
+            max-width: 800px;
+            margin-bottom: 40px;
+            background: #232332;
+            padding: 15px 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        .balance { font-size: 1.2rem; color: #4caf50; font-weight: bold; }
+        .mode-badge { color: #ff9800; font-weight: bold; text-transform: uppercase; }
+        
+        /* Рулетка */
+        .roulette-container {
+            position: relative;
+            width: 100%;
+            max-width: 700px;
+            height: 130px;
+            background: #15151f;
+            border: 2px solid #2d2d3f;
+            border-radius: 8px;
+            overflow: hidden;
+            margin-bottom: 25px;
+        }
+        .pointer {
+            position: absolute;
+            top: 0; left: 50%;
+            transform: translateX(-50%);
+            width: 4px; height: 100%;
+            background: #ff5722;
+            z-index: 10;
+            box-shadow: 0 0 10px #ff5722;
+        }
+        .tape {
+            display: flex;
+            position: absolute;
+            left: 0; top: 10px;
+            height: 110px;
+            transition: transform 4s cubic-bezier(0.1, 1, 0.1, 1);
+            will-change: transform;
+        }
+        .card {
+            width: 110px;
+            height: 110px;
+            background: #232332;
+            margin: 0 5px;
+            border-radius: 6px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.75rem;
+            text-align: center;
+            padding: 5px;
+            flex-shrink: 0;
+            border-bottom: 4px solid #fff;
+        }
+        .card img { width: 70px; height: 50px; object-fit: contain; }
+        
+        /* Редкости скинов */
+        .rarity-blue { border-bottom-color: #4b69ff; }
+        .rarity-purple { border-bottom-color: #8847ff; }
+        .rarity-pink { border-bottom-color: #d32ce6; }
+        .rarity-red { border-bottom-color: #eb4b4b; }
+        .rarity-gold { border-bottom-color: #e4ae39; }
+
+        /* Кнопки */
+        .btn {
+            background: #ff9800;
+            color: #111;
+            border: none;
+            padding: 12px 40px;
+            font-size: 1.1rem;
+            font-weight: bold;
+            border-radius: 5px;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        .btn:hover { background: #e68a00; transform: scale(1.05); }
+        .btn:disabled { background: #555; color: #aaa; cursor: not-allowed; transform: none; }
+
+        /* Инвентарь */
+        .inventory {
+            width: 100%;
+            max-width: 800px;
+            margin-top: 40px;
+        }
+        .inventory h3 { margin-bottom: 15px; color: #aaa; }
+        .grid { display: flex; flex-wrap: wrap; gap: 10px; }
+    </style>
+</head>
+<body>
+
+    <header>
+        <div>🎲 <span class="mode-badge">Демо-Режим</span></div>
+        <div class="balance">Баланс: $<span id="balance-val">100.00</span></div>
+    </header>
+
+    <div class="roulette-container">
+        <div class="pointer"></div>
+        <div class="tape" id="tape"></div>
+    </div>
+
+    <button class="btn" id="open-btn" onclick="openCase()">Открыть кейс ($2.50)</button>
+
+    <div class="inventory">
+        <h3>Ваш инвентарь (Демо):</h3>
+        <div class="grid" id="inventory-grid"></div>
+    </div>
+
+    <script>
+        // Список демо-предметов с шансами и заглушками картинок
+        const skins = [
+            { name: "AK-47 | Аквамарин", rarity: "red", color: "rarity-red", img: "https://nocookie.net" },
+            { name: "AWP | Азимов", rarity: "red", color: "rarity-red", img: "https://nocookie.net" },
+            { name: "M4A4 | Безлюдный космос", rarity: "pink", color: "rarity-pink", img: "https://saymedia-content.com" },
+            { name: "Glock-18 | Дух воды", rarity: "purple", color: "rarity-purple", img: "https://nocookie.net" },
+            { name: "USP-S | Закрученный", rarity: "blue", color: "rarity-blue", img: "https://nocookie.net" },
+            { name: "★ Нож-бабочка | Градиент", rarity: "gold", color: "rarity-gold", img: "https://nocookie.net" }
+        ];
+
+        let balance = 100.00;
+        const casePrice = 2.50;
+        const cardWidth = 120; // 110px + 10px margin
+        const tape = document.getElementById('tape');
+        const openBtn = document.getElementById('open-btn');
+
+        // Инициализация ленты случайными скинами при старте
+        function initTape() {
+            tape.innerHTML = '';
+            tape.style.transition = 'none';
+            tape.style.transform = 'translateX(0px)';
+            for (let i = 0; i < 40; i++) {
+                let randomSkin = skins[Math.floor(Math.random() * skins.length)];
+                let card = document.createElement('div');
+                card.className = `card ${randomSkin.color}`;
+                card.innerHTML = `<img src="${randomSkin.img}" alt=""><div>${randomSkin.name}</div>`;
+                tape.appendChild(card);
+            }
+        }
+
+        function openCase() {
+            if (balance < casePrice) {
+                alert("Недостаточно демо-баланса!");
+                return;
+            }
+
+            balance -= casePrice;
+            document.getElementById('balance-val').innerText = balance.toFixed(2);
+            openBtn.disabled = true;
+
+            initTape();
+
+            // Определяем выигрышный скин (индекс 35 в ленте)
+            // Шанс на нож сделаем чуть ниже искусственно
+            let winningIndex = 35;
+            let rand = Math.random();
+            let winningSkin;
+            
+            if (rand < 0.02) winningSkin = skins.find(s => s.rarity === 'gold'); // 2% нож
+            else if (rand < 0.12) winningSkin = skins.find(s => s.name.includes("AK-47") || s.name.includes("AWP")); // 10% тайное
+            else winningSkin = skins[Math.floor(Math.random() * (skins.length - 1))]; // Остальное
+
+            // Подменяем 35-ю карточку на наш выигрыш
+            const cards = tape.children;
+            cards[winningIndex].className = `card ${winningSkin.color}`;
+            cards[winningIndex].innerHTML = `<img src="${winningSkin.img}" alt=""><div>${winningSkin.name}</div>`;
+
+            // Рассчитываем сдвиг анимации, чтобы указатель встал по центру 35-й карточки
+            setTimeout(() => {
+                tape.style.transition = 'transform 4s cubic-bezier(0.1, 1, 0.1, 1)';
+                // Центр контейнера (350px) минус позиция карточки
+                const containerCenter = 350;
+                const targetLeft = (winningIndex * cardWidth) + (cardWidth / 2);
+                const randOffset = Math.floor(Math.random() * 40) - 20; // небольшая случайность внутри карточки
+                const finalShift = containerCenter - targetLeft + randOffset;
+                
+                tape.style.transform = `translateX(${finalShift}px)`;
+            }, 50);
+
+            // Финал анимации
+            setTimeout(() => {
+                openBtn.disabled = false;
+                addInventory(winningSkin);
+            }, 4100);
+        }
+
+        function addInventory(skin) {
+            const grid = document.getElementById('inventory-grid');
+            let item = document.createElement('div');
+            item.className = `card ${skin.color}`;
+            item.style.margin = '5px';
+            item.innerHTML = `<img src="${skin.img}" alt=""><div>${skin.name}</div>`;
+            grid.appendChild(item);
+        }
+
+        initTape();
+    </script>
+</body>
+</html>
